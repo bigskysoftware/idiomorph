@@ -11,13 +11,16 @@
 /**
  * @typedef {object} ConfigCallbacks
  *
- * @property {function(Node): boolean} [beforeNodeAdded]
+ * The `before*` callbacks cancel the operation only by returning `false`;
+ * any other return value, including none, lets it proceed.
+ *
+ * @property {function(Node): (boolean | void)} [beforeNodeAdded]
  * @property {function(Node): void} [afterNodeAdded]
- * @property {function(Element, Node): boolean} [beforeNodeMorphed]
+ * @property {function(Element, Node): (boolean | void)} [beforeNodeMorphed]
  * @property {function(Element, Node): void} [afterNodeMorphed]
- * @property {function(Element): boolean} [beforeNodeRemoved]
+ * @property {function(Element): (boolean | void)} [beforeNodeRemoved]
  * @property {function(Element): void} [afterNodeRemoved]
- * @property {function(string, Element, "update" | "remove"): boolean} [beforeAttributeUpdated]
+ * @property {function(string, Element, "update" | "remove"): (boolean | void)} [beforeAttributeUpdated]
  */
 
 /**
@@ -50,13 +53,13 @@
 /**
  * @typedef {object} ConfigCallbacksInternal
  *
- * @property {(function(Node): boolean) | NoOp} beforeNodeAdded
+ * @property {(function(Node): (boolean | void)) | NoOp} beforeNodeAdded
  * @property {(function(Node): void) | NoOp} afterNodeAdded
- * @property {(function(Node, Node): boolean) | NoOp} beforeNodeMorphed
+ * @property {(function(Node, Node): (boolean | void)) | NoOp} beforeNodeMorphed
  * @property {(function(Node, Node): void) | NoOp} afterNodeMorphed
- * @property {(function(Node): boolean) | NoOp} beforeNodeRemoved
+ * @property {(function(Node): (boolean | void)) | NoOp} beforeNodeRemoved
  * @property {(function(Node): void) | NoOp} afterNodeRemoved
- * @property {(function(string, Element, "update" | "remove"): boolean) | NoOp} beforeAttributeUpdated
+ * @property {(function(string, Element, "update" | "remove"): (boolean | void)) | NoOp} beforeAttributeUpdated
  */
 
 /**
