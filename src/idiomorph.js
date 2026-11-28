@@ -16,10 +16,10 @@
  *
  * @property {function(Node): (boolean | void)} [beforeNodeAdded]
  * @property {function(Node): void} [afterNodeAdded]
- * @property {function(Element, Node): (boolean | void)} [beforeNodeMorphed]
- * @property {function(Element, Node): void} [afterNodeMorphed]
- * @property {function(Element): (boolean | void)} [beforeNodeRemoved]
- * @property {function(Element): void} [afterNodeRemoved]
+ * @property {function(Node, Node): (boolean | void)} [beforeNodeMorphed]
+ * @property {function(Node, Node): void} [afterNodeMorphed]
+ * @property {function(Node): (boolean | void)} [beforeNodeRemoved]
+ * @property {function(Node): void} [afterNodeRemoved]
  * @property {function(string, Element, "update" | "remove"): (boolean | void)} [beforeAttributeUpdated]
  */
 
