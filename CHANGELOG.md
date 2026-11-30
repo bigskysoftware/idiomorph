@@ -6,6 +6,9 @@
   * Move the htmx extension out of tree into [htmx-ext-morph](https://github.com/bigskysoftware/htmx-extensions/tree/main/src/morph). (@botandrose) #111
   * Remove the undocumented `head.block` option. I hereby commit `Idiomorph.morph()` to being a sync function. Please open an issue if you miss this. (@botandrose)
 
+* Fixed:
+  * Reordering siblings within one parent no longer routes persistent nodes through the pantry. They are parked at the end of their own parent instead, so running CSS animations survive the move (@nogo) #166
+
 ## [0.8.0] - 2026-09-05
 
 * Removed:

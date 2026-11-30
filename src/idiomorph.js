@@ -251,7 +251,7 @@ var Idiomorph = (function () {
      *   - search self and siblings for an id set match, falling back to a soft match
      *   - if match found
      *     - remove any nodes up to the match:
-     *       - pantry persistent nodes
+     *       - park persistent nodes at the end of this parent, for a later sibling to find
      *       - delete the rest
      *     - morph the match
      *   - elsif no match found, and node is persistent
@@ -296,7 +296,13 @@ var Idiomorph = (function () {
           if (bestMatch) {
             // if the node to morph is not at the insertion point then remove/move up to it
             if (bestMatch !== insertionPoint) {
-              removeNodesBetween(ctx, insertionPoint, bestMatch);
+              removeNodesBetween(
+                ctx,
+                oldParent,
+                insertionPoint,
+                bestMatch,
+                endPoint,
+              );
             }
             morphNode(bestMatch, newChild, ctx);
             insertionPoint = bestMatch.nextSibling;
@@ -520,20 +526,35 @@ var Idiomorph = (function () {
     }
 
     /**
-     * Remove nodes between the start and end nodes
+     * Remove nodes between the start and end nodes.
+     * A persistent node is parked before the parent's endPoint instead of the pantry,
+     * so it never leaves its parent: a move into another parent restarts its CSS animations,
+     * even with moveBefore. A later sibling in the new content finds it there.
      * @param {MorphContext} ctx
+     * @param {Element} parent
      * @param {Node} startInclusive
      * @param {Node} endExclusive
+     * @param {Node|null} endPoint
      * @returns {Node|null}
      */
-    function removeNodesBetween(ctx, startInclusive, endExclusive) {
+    function removeNodesBetween(
+      ctx,
+      parent,
+      startInclusive,
+      endExclusive,
+      endPoint,
+    ) {
       /** @type {Node | null} */
       let cursor = startInclusive;
       // remove nodes until the endExclusive node
       while (cursor && cursor !== endExclusive) {
         let tempNode = /** @type {Node} */ (cursor);
         cursor = cursor.nextSibling;
-        removeNode(ctx, tempNode);
+        if (ctx.idMap.has(tempNode)) {
+          moveBefore(parent, tempNode, endPoint);
+        } else {
+          removeNode(ctx, tempNode);
+        }
       }
       return cursor;
     }

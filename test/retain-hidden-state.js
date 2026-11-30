@@ -420,6 +420,51 @@ describe("Hidden state preservation tests", function () {
     getWorkArea().innerHTML.should.equal(finalSrc);
   });
 
+  // A move into another parent restarts running CSS animations, even with moveBefore,
+  // so a reorder within one parent must not route nodes through the pantry.
+  for (const [name, before, after] of [
+    ["reversed", ["a", "b", "c"], ["c", "b", "a"]],
+    ["rotated left", ["a", "b", "c", "d"], ["b", "c", "d", "a"]],
+    ["rotated right", ["a", "b", "c", "d"], ["d", "a", "b", "c"]],
+    ["reordered past a removed anonymous node", ["a", null, "b"], ["b", "a"]],
+  ]) {
+    it(`keeps IDed siblings in their parent when ${name}`, function () {
+      const html = (ids) =>
+        `<ul>${ids.map((id) => (id ? `<li id="${id}">${id}</li>` : "<li>x</li>")).join("")}</ul>`;
+      const list = make(html(before));
+      getWorkArea().append(list);
+      const nodes = before
+        .filter(Boolean)
+        .map((id) => document.getElementById(id));
+
+      const targets = [];
+      const { moveBefore } = Element.prototype;
+      const { insertBefore } = Node.prototype;
+      if (moveBefore) {
+        Element.prototype.moveBefore = function (...args) {
+          targets.push(this);
+          return moveBefore.apply(this, args);
+        };
+      }
+      Node.prototype.insertBefore = function (...args) {
+        targets.push(this);
+        return insertBefore.apply(this, args);
+      };
+      try {
+        Idiomorph.morph(list, html(after), { morphStyle: "outerHTML" });
+      } finally {
+        if (moveBefore) Element.prototype.moveBefore = moveBefore;
+        Node.prototype.insertBefore = insertBefore;
+      }
+
+      getWorkArea().innerHTML.should.equal(html(after));
+      nodes.forEach((node) =>
+        document.getElementById(node.id).should.equal(node),
+      );
+      targets.filter((target) => target !== list).should.eql([]);
+    });
+  }
+
   it("moveBefore is used if it exists", function () {
     const div = make(`
             <div>
