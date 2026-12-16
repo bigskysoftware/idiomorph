@@ -312,6 +312,17 @@ describe("Core morphing tests", function () {
     getWorkArea().querySelector("form").should.equal(form);
   });
 
+  it("can morph a form whose controls shadow tagName", function () {
+    getWorkArea().innerHTML = `<form id="f"><input name="tagName"><p>1</p></form>`;
+    let form = getWorkArea().querySelector("form");
+    Idiomorph.morph(
+      getWorkArea(),
+      `<p id="banner">saved</p><form id="f"><input name="tagName"><p>2</p></form>`,
+      { morphStyle: "innerHTML" },
+    );
+    getWorkArea().querySelector("form").should.equal(form);
+  });
+
   it("ignores active element when ignoreActive set to true", function () {
     let initialSource = "<div><div id='d1'>Foo</div><input id='i1'></div>";
     getWorkArea().innerHTML = initialSource;

@@ -123,6 +123,22 @@ var Idiomorph = (function () {
   //=============================================================================
 
   const noOp = () => {};
+
+  /**
+   * Read an element's tag name through the prototype getter, so a form
+   * control named "tagName" cannot shadow it.
+   *
+   * @param {Element} elt
+   * @returns {string}
+   */
+  function getTagName(elt) {
+    const descriptor = /** @type {PropertyDescriptor} */ (
+      Object.getOwnPropertyDescriptor(Element.prototype, "tagName")
+    );
+    return /** @type {function(this: Element): string} */ (
+      descriptor.get
+    ).call(elt);
+  }
   /**
    * Default configuration values, updatable by users now
    * @type {ConfigInternal}
@@ -474,13 +490,14 @@ var Idiomorph = (function () {
        * @returns {boolean}
        */
       function isSoftMatch(oldNode, newNode) {
-        // ok to cast: if one is not element, `id` and `tagName` will be undefined and we'll just compare that.
+        // ok to cast: if one is not an element, its nodeType differs or the tag name check is skipped.
         const oldElt = /** @type {Element} */ (oldNode);
         const newElt = /** @type {Element} */ (newNode);
 
         return (
           oldElt.nodeType === newElt.nodeType &&
-          oldElt.tagName === newElt.tagName &&
+          (oldElt.nodeType !== 1 ||
+            getTagName(oldElt) === getTagName(newElt)) &&
           // If oldElt has an `id` with possible state and it doesn't match newElt.id then avoid morphing.
           // We'll still match an anonymous node with an IDed newElt, though, because if it got this far,
           // its not persistent, and new nodes can't have any hidden state.
@@ -1141,7 +1158,7 @@ var Idiomorph = (function () {
         if (oldIdTagNameMap.has(id)) {
           duplicateIds.add(id);
         } else {
-          oldIdTagNameMap.set(id, elt.tagName);
+          oldIdTagNameMap.set(id, getTagName(elt));
         }
       }
 
@@ -1149,7 +1166,7 @@ var Idiomorph = (function () {
       for (const { elt, id } of newIdElements) {
         if (persistentIds.has(id)) {
           duplicateIds.add(id);
-        } else if (oldIdTagNameMap.get(id) === elt.tagName) {
+        } else if (oldIdTagNameMap.get(id) === getTagName(elt)) {
           persistentIds.add(id);
         }
         // skip if tag types mismatch because its not possible to morph one tag into another
