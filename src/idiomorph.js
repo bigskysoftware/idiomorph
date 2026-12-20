@@ -4,7 +4,7 @@
  * @property {'merge' | 'append' | 'morph' | 'none'} [style]
  * @property {function(Element): boolean} [shouldPreserve]
  * @property {function(Element): boolean} [shouldReAppend]
- * @property {function(Element): boolean} [shouldRemove]
+ * @property {function(Element): (boolean | void)} [shouldRemove]
  * @property {function(Element, {added: Node[], kept: Element[], removed: Element[]}): void} [afterHeadMorphed]
  */
 
@@ -46,7 +46,7 @@
  * @property {'merge' | 'append' | 'morph' | 'none'} style
  * @property {(function(Element): boolean) | NoOp} shouldPreserve
  * @property {(function(Element): boolean) | NoOp} shouldReAppend
- * @property {(function(Element): boolean) | NoOp} shouldRemove
+ * @property {(function(Element): (boolean | void)) | NoOp} shouldRemove
  * @property {(function(Element, {added: Node[], kept: Element[], removed: Element[]}): void) | NoOp} afterHeadMorphed
  */
 
