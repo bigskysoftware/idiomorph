@@ -419,6 +419,8 @@ var Idiomorph = (function () {
               if (!ctx.idMap.has(cursor)) {
                 // save this as the fallback if we get through the loop without finding a hard match
                 softMatch = cursor;
+                // only a node with an id set can hard match, so nothing later can be better
+                if (!ctx.idMap.has(node)) break;
               }
             }
           }
