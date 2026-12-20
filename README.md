@@ -269,6 +269,30 @@ Here is a diagram explaining how the two algorithms differ in this case:
 
 ![Comparison Diagram](https://github.com/bigskysoftware/Idiomorph/raw/main/img/comparison.png)
 
+## Caveats
+
+### Event Handlers
+
+Idiomorph only looks at the raw HTML of the _new content_, even if you pass in full DOM nodes to `Idiomorph.morph`.  This
+means that any event handlers you have added to those nodes in JavaScript will not be carried over.
+
+To ensure the _old content_ keeps its handlers, just give it a unique `id`, and make sure the element exists in the new
+content with the same `id`, so the old node will be reused.
+
+To add handlers to new elements, I recommend that you make behavior declarative in the HTML, by using
+[custom elements](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) or a library like
+[Stimulus](https://stimulus.hotwired.dev).  If you want to add behavior imperatively, setting up event delegation on the body
+element could also work, or you could use the `afterNodeAdded` callback, but be sure to check inside the added node as well.
+
+### Form Fields
+
+Form fields are updated to match the new content, even if the user has edited them.  If you wish to keep the value of the field
+that is being edited, you can use the `ignoreActiveValue` option.
+
+### Scripts
+
+Some browsers do not run `<script>` tags in the body of the new content, so you should not rely on them.
+
 ## Usage in the wild
 
 * [Datastar](https://data-star.dev) - uses idiomorph as its default merging strategy and embeds a Typescript port as part of its backend integration layer.
