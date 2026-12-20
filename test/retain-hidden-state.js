@@ -470,4 +470,17 @@ describe("Hidden state preservation tests", function () {
     getWorkArea().innerHTML.should.equal(after);
     (document.getElementById("a") === a).should.equal(true);
   });
+
+  it("preserves a persistent element nested in one that has already moved out of the outerHTML target", function () {
+    getWorkArea().innerHTML = `<section><div id="a"><div><input id="b"></div></div></section>`;
+    const b = document.getElementById("b");
+
+    const after = `<div id="a"><input id="b"></div>`;
+    Idiomorph.morph(getWorkArea().firstChild, after, {
+      morphStyle: "outerHTML",
+    });
+
+    getWorkArea().innerHTML.should.equal(after);
+    (document.getElementById("b") === b).should.equal(true);
+  });
 });

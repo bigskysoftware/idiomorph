@@ -81,7 +81,7 @@
 
 /**
  * @typedef {Object} IdSets
- * @property {Set<string>} persistentIds
+ * @property {Map<string, Element>} persistentElements
  * @property {Map<Node, Set<string>>} idMap
  */
 
@@ -120,7 +120,7 @@ var Idiomorph = (function () {
    * @property {ConfigInternal['ignoreActiveValue']} ignoreActiveValue
    * @property {ConfigInternal['restoreFocus']} restoreFocus
    * @property {Map<Node, Set<string>>} idMap
-   * @property {Set<string>} persistentIds
+   * @property {Map<string, Element>} persistentElements
    * @property {ConfigInternal['callbacks']} callbacks
    * @property {ConfigInternal['head']} head
    * @property {HTMLDivElement} pantry
@@ -319,7 +319,7 @@ var Idiomorph = (function () {
           const newChildId = /** @type {String} */ (
             newChild.getAttribute("id")
           );
-          if (ctx.persistentIds.has(newChildId)) {
+          if (ctx.persistentElements.has(newChildId)) {
             // move it and all its children here and morph
             const movedChild = moveBeforeById(
               oldParent,
@@ -498,7 +498,7 @@ var Idiomorph = (function () {
         const newId = /** @type {string} */ (newElt.getAttribute?.("id"));
 
         // if an anonymous node took a persistent id, the old node it belongs to would be lost, along with its state
-        return oldId ? oldId === newId : !ctx.persistentIds.has(newId);
+        return oldId ? oldId === newId : !ctx.persistentElements.has(newId);
       }
 
       return findBestMatch;
@@ -550,7 +550,7 @@ var Idiomorph = (function () {
     }
 
     /**
-     * Search for an element by id within the document and pantry, and move it using moveBefore.
+     * Look up a persistent element by id, wherever it currently is, and move it using moveBefore.
      *
      * @param {Element} parentNode - The parent node to which the element will be moved.
      * @param {string} id - The ID of the element to be moved.
@@ -560,16 +560,9 @@ var Idiomorph = (function () {
      * @returns {Element} The found element
      */
     function moveBeforeById(parentNode, id, after, ctx) {
-      const selector = `[id="${CSS.escape(id)}"]`;
-      const target =
-        /** @type {Element} - will always be found */
-        (
-          // ctx.target.id unsafe because of form input shadowing
-          // ctx.target could be a document fragment which doesn't have `getAttribute`
-          (ctx.target.getAttribute?.("id") === id && ctx.target) ||
-            ctx.target.querySelector(selector) ||
-            ctx.pantry.querySelector(selector)
-        );
+      const target = /** @type {Element} - will always be found */ (
+        ctx.persistentElements.get(id)
+      );
       removeElementFromAncestorsIdMaps(target, ctx);
       moveBefore(parentNode, target, after);
       return target;
@@ -963,7 +956,7 @@ var Idiomorph = (function () {
      * @returns {MorphContext}
      */
     function createMorphContext(oldNode, newContent, config) {
-      const { persistentIds, idMap } = createIdMaps(oldNode, newContent);
+      const { persistentElements, idMap } = createIdMaps(oldNode, newContent);
 
       const mergedConfig = mergeDefaults(config);
       let morphStyle = mergedConfig.morphStyle || "outerHTML";
@@ -998,7 +991,7 @@ var Idiomorph = (function () {
         ignoreActiveValue: mergedConfig.ignoreActiveValue,
         restoreFocus: mergedConfig.restoreFocus,
         idMap: idMap,
-        persistentIds: persistentIds,
+        persistentElements: persistentElements,
         pantry: createPantry(doc),
         activeElementAndParents: createActiveElementAndParents(oldNode, root),
         callbacks: mergedConfig.callbacks,
@@ -1089,17 +1082,17 @@ var Idiomorph = (function () {
     /**
      * A bottom-up algorithm that populates a map of Element -> IdSet.
      * The idSet for a given element is the set of all IDs contained within its subtree.
-     * As an optimzation, we filter these IDs through the given list of persistent IDs,
+     * As an optimzation, we filter these IDs through the given map of persistent elements,
      * because we don't need to bother considering IDed elements that won't be in the new content.
      *
      * @param {Map<Node, Set<string>>} idMap
-     * @param {Set<string>} persistentIds
+     * @param {Map<string, Element>} persistentElements
      * @param {Element} root
      * @param {IdElement[]} elements
      */
-    function populateIdMapWithTree(idMap, persistentIds, root, elements) {
+    function populateIdMapWithTree(idMap, persistentElements, root, elements) {
       for (const { elt, id } of elements) {
-        if (persistentIds.has(id)) {
+        if (persistentElements.has(id)) {
           /** @type {Element|null} */
           let current = elt;
           // walk up the parent hierarchy of that element, adding the id
@@ -1134,51 +1127,60 @@ var Idiomorph = (function () {
       const oldIdElements = findIdElements(oldContent);
       const newIdElements = findIdElements(newContent);
 
-      const persistentIds = createPersistentIds(oldIdElements, newIdElements);
+      const persistentElements = createPersistentElements(
+        oldIdElements,
+        newIdElements,
+      );
 
       /** @type {Map<Node, Set<string>>} */
       let idMap = new Map();
-      populateIdMapWithTree(idMap, persistentIds, oldContent, oldIdElements);
+      populateIdMapWithTree(
+        idMap,
+        persistentElements,
+        oldContent,
+        oldIdElements,
+      );
 
       /** @ts-ignore - if newContent is a duck-typed parent, pass its single child node as the root to halt upwards iteration */
       const newRoot = newContent.__idiomorphRoot || newContent;
-      populateIdMapWithTree(idMap, persistentIds, newRoot, newIdElements);
+      populateIdMapWithTree(idMap, persistentElements, newRoot, newIdElements);
 
-      return { persistentIds, idMap };
+      return { persistentElements, idMap };
     }
 
     /**
-     * This function computes the set of ids that persist between the two contents excluding duplicates
+     * This function computes the old elements whose ids persist between the two contents, keyed by id and excluding duplicates
      *
      * @param {IdElement[]} oldIdElements
      * @param {IdElement[]} newIdElements
-     * @returns {Set<string>}
+     * @returns {Map<string, Element>}
      */
-    function createPersistentIds(oldIdElements, newIdElements) {
+    function createPersistentElements(oldIdElements, newIdElements) {
       let duplicateIds = new Set();
 
-      /** @type {Map<string, string>} */
-      let oldIdTagNameMap = new Map();
+      /** @type {Map<string, Element>} */
+      let oldElementsById = new Map();
       for (const { elt, id } of oldIdElements) {
-        if (oldIdTagNameMap.has(id)) {
+        if (oldElementsById.has(id)) {
           duplicateIds.add(id);
         } else {
-          oldIdTagNameMap.set(id, elt.tagName);
+          oldElementsById.set(id, elt);
         }
       }
 
-      let persistentIds = new Set();
+      let persistentElements = new Map();
       for (const { elt, id } of newIdElements) {
-        if (persistentIds.has(id)) {
+        const oldElt = oldElementsById.get(id);
+        if (persistentElements.has(id)) {
           duplicateIds.add(id);
-        } else if (oldIdTagNameMap.get(id) === elt.tagName) {
-          persistentIds.add(id);
+        } else if (oldElt?.tagName === elt.tagName) {
+          persistentElements.set(id, oldElt);
         }
         // skip if tag types mismatch because its not possible to morph one tag into another
       }
 
       for (const id of duplicateIds) {
-        persistentIds.delete(id);
+        persistentElements.delete(id);
       }
       if (duplicateIds.size) {
         console.warn(
@@ -1186,7 +1188,7 @@ var Idiomorph = (function () {
           Array.from(duplicateIds),
         );
       }
-      return persistentIds;
+      return persistentElements;
     }
 
     return createMorphContext;
