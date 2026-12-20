@@ -103,11 +103,17 @@ var Idiomorph = (function () {
   "use strict";
 
   /**
+   * A detached target's root can be a plain node, which has no `activeElement`
+   * @typedef {Node & Partial<DocumentOrShadowRoot>} Root
+   */
+
+  /**
    * @typedef {object} MorphContext
    *
    * @property {Element} target
    * @property {Element} newContent
    * @property {Document} doc
+   * @property {Root} root
    * @property {ConfigInternal} config
    * @property {ConfigInternal['morphStyle']} morphStyle
    * @property {ConfigInternal['ignoreActive']} ignoreActive
@@ -207,7 +213,7 @@ var Idiomorph = (function () {
     if (!ctx.config.restoreFocus) return fn();
     let activeElement =
       /** @type {HTMLInputElement|HTMLTextAreaElement|null} */ (
-        ctx.doc.activeElement
+        ctx.root.activeElement
       );
 
     // don't bother if the active element is not an input or textarea
@@ -223,7 +229,7 @@ var Idiomorph = (function () {
 
     if (
       activeElementId &&
-      activeElementId !== ctx.doc.activeElement?.getAttribute("id")
+      activeElementId !== ctx.root.activeElement?.getAttribute("id")
     ) {
       activeElement = ctx.target.querySelector(
         `[id="${CSS.escape(activeElementId)}"]`,
@@ -629,7 +635,7 @@ var Idiomorph = (function () {
      * @returns {Node | null} the element that ended up in the DOM
      */
     function morphNode(oldNode, newContent, ctx) {
-      if (ctx.ignoreActive && oldNode === ctx.doc.activeElement) {
+      if (ctx.ignoreActive && oldNode === ctx.root.activeElement) {
         // don't morph focused element
         return null;
       }
@@ -829,7 +835,7 @@ var Idiomorph = (function () {
       if (
         attr === "value" &&
         ctx.ignoreActiveValue &&
-        element === ctx.doc.activeElement
+        element === ctx.root.activeElement
       ) {
         return true;
       }
@@ -847,7 +853,7 @@ var Idiomorph = (function () {
     function ignoreValueOfActiveElement(possibleActiveElement, ctx) {
       return (
         !!ctx.ignoreActiveValue &&
-        possibleActiveElement === ctx.doc.activeElement &&
+        possibleActiveElement === ctx.root.activeElement &&
         possibleActiveElement !== ctx.doc.body
       );
     }
@@ -973,11 +979,13 @@ var Idiomorph = (function () {
       }
 
       const doc = oldNode.ownerDocument;
+      const root = /** @type {Root} */ (oldNode.getRootNode());
 
       return {
         target: oldNode,
         newContent: newContent,
         doc: doc,
+        root: root,
         config: mergedConfig,
         morphStyle: morphStyle,
         ignoreActive: mergedConfig.ignoreActive,
@@ -986,7 +994,7 @@ var Idiomorph = (function () {
         idMap: idMap,
         persistentIds: persistentIds,
         pantry: createPantry(doc),
-        activeElementAndParents: createActiveElementAndParents(oldNode, doc),
+        activeElementAndParents: createActiveElementAndParents(oldNode, root),
         callbacks: mergedConfig.callbacks,
         head: mergedConfig.head,
       };
@@ -1030,13 +1038,13 @@ var Idiomorph = (function () {
 
     /**
      * @param {Element} oldNode
-     * @param {Document} doc
+     * @param {Root} root
      * @returns {Element[]}
      */
-    function createActiveElementAndParents(oldNode, doc) {
+    function createActiveElementAndParents(oldNode, root) {
       /** @type {Element[]} */
       let activeElementAndParents = [];
-      let elt = doc.activeElement;
+      let elt = root.activeElement ?? null;
       if (elt?.tagName !== "BODY" && oldNode.contains(elt)) {
         while (elt) {
           activeElementAndParents.push(elt);
