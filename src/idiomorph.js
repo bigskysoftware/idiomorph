@@ -569,7 +569,7 @@ var Idiomorph = (function () {
     }
 
     /**
-     * Removes an element from its ancestors' id maps. This is needed when an element is moved from the
+     * Removes an element's id set from its ancestors' id maps. This is needed when an element is moved from the
      * "future" via `moveBeforeId`. Otherwise, its erstwhile ancestors could be mistakenly moved to the
      * pantry rather than being deleted, preventing their removal hooks from being called.
      *
@@ -577,13 +577,13 @@ var Idiomorph = (function () {
      * @param {MorphContext} ctx
      */
     function removeElementFromAncestorsIdMaps(element, ctx) {
-      // we know id is non-null String, because this function is only called on elements with ids
-      const id = /** @type {String} */ (element.getAttribute("id"));
+      // we know the id set exists, because this function is only called on persistent elements
+      const movedIds = /** @type {Set<string>} */ (ctx.idMap.get(element));
       /** @ts-ignore - safe to loop in this way **/
       while ((element = element.parentNode)) {
         let idSet = ctx.idMap.get(element);
         if (idSet) {
-          idSet.delete(id);
+          for (const id of movedIds) idSet.delete(id);
           if (!idSet.size) {
             ctx.idMap.delete(element);
           }

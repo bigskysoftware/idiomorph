@@ -163,6 +163,31 @@ describe("lifecycle hooks", function () {
     calls.should.eql(["<li>B</li>"]);
   });
 
+  it("calls the removal hooks for a container after its nested persistent elements are moved out", function () {
+    getWorkArea().innerHTML = `<div><p id="a"><b id="b"></b></p></div>`;
+    const container = getWorkArea().firstChild;
+
+    const removed = [];
+    const after = `<p id="a"><b id="b"></b></p>`;
+    Idiomorph.morph(getWorkArea(), after, {
+      morphStyle: "innerHTML",
+      callbacks: {
+        beforeNodeRemoved: (node) => {
+          removed.push(["before", node]);
+        },
+        afterNodeRemoved: (node) => {
+          removed.push(["after", node]);
+        },
+      },
+    });
+
+    getWorkArea().innerHTML.should.equal(after);
+    removed.should.eql([
+      ["before", container],
+      ["after", container],
+    ]);
+  });
+
   it("calls beforeAttributeUpdated when an attribute is added", function () {
     let calls = [];
     let initial = make("<a></a>");
