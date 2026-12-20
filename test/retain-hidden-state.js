@@ -448,4 +448,26 @@ describe("Hidden state preservation tests", function () {
     getWorkArea().innerHTML.should.equal(finalSrc);
     called.should.be.true;
   });
+
+  it("preserves a persistent element when an anonymous sibling could soft match it", function () {
+    getWorkArea().innerHTML = `<div><input id="a"></div><input>`;
+    const a = document.getElementById("a");
+
+    const after = `<input id="a">`;
+    Idiomorph.morph(getWorkArea(), after, { morphStyle: "innerHTML" });
+
+    getWorkArea().innerHTML.should.equal(after);
+    (document.getElementById("a") === a).should.equal(true);
+  });
+
+  it("preserves a persistent element when its anonymous wrapper is removed", function () {
+    getWorkArea().innerHTML = `<div><div id="a"></div></div>`;
+    const a = document.getElementById("a");
+
+    const after = `<div id="a"></div>`;
+    Idiomorph.morph(getWorkArea(), after, { morphStyle: "innerHTML" });
+
+    getWorkArea().innerHTML.should.equal(after);
+    (document.getElementById("a") === a).should.equal(true);
+  });
 });

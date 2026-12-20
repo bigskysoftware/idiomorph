@@ -408,7 +408,7 @@ var Idiomorph = (function () {
         let cursor = startPoint;
         while (cursor && cursor != endPoint) {
           // soft matching is a prerequisite for id set matching
-          if (isSoftMatch(cursor, node)) {
+          if (isSoftMatch(ctx, cursor, node)) {
             if (isIdSetMatch(ctx, cursor, node)) {
               return cursor; // found an id set match, we're done!
             }
@@ -427,7 +427,7 @@ var Idiomorph = (function () {
           if (
             softMatch === null &&
             nextSibling &&
-            isSoftMatch(cursor, nextSibling)
+            isSoftMatch(ctx, cursor, nextSibling)
           ) {
             // The next new node has a soft match with this node, so
             // increment the count of future soft matches
@@ -480,25 +480,25 @@ var Idiomorph = (function () {
 
       /**
        *
+       * @param {MorphContext} ctx
        * @param {Node} oldNode
        * @param {Node} newNode
        * @returns {boolean}
        */
-      function isSoftMatch(oldNode, newNode) {
+      function isSoftMatch(ctx, oldNode, newNode) {
         // ok to cast: if one is not element, `id` and `tagName` will be undefined and we'll just compare that.
         const oldElt = /** @type {Element} */ (oldNode);
         const newElt = /** @type {Element} */ (newNode);
 
-        return (
-          oldElt.nodeType === newElt.nodeType &&
-          oldElt.tagName === newElt.tagName &&
-          // If oldElt has an `id` with possible state and it doesn't match newElt.id then avoid morphing.
-          // We'll still match an anonymous node with an IDed newElt, though, because if it got this far,
-          // its not persistent, and new nodes can't have any hidden state.
-          // We can't use .id because of form input shadowing, and we can't count on .getAttribute's presence because it could be a document-fragment
-          (!oldElt.getAttribute?.("id") ||
-            oldElt.getAttribute?.("id") === newElt.getAttribute?.("id"))
-        );
+        if (oldElt.nodeType !== newElt.nodeType) return false;
+        if (oldElt.tagName !== newElt.tagName) return false;
+
+        // We can't use .id because of form input shadowing, and we can't count on .getAttribute's presence because it could be a document-fragment
+        const oldId = oldElt.getAttribute?.("id");
+        const newId = /** @type {string} */ (newElt.getAttribute?.("id"));
+
+        // if an anonymous node took a persistent id, the old node it belongs to would be lost, along with its state
+        return oldId ? oldId === newId : !ctx.persistentIds.has(newId);
       }
 
       return findBestMatch;
