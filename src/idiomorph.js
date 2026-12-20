@@ -231,8 +231,11 @@ var Idiomorph = (function () {
       activeElementId &&
       activeElementId !== ctx.root.activeElement?.getAttribute("id")
     ) {
-      activeElement = ctx.target.querySelector(
-        `[id="${CSS.escape(activeElementId)}"]`,
+      // an outerHTML morph can replace ctx.target, so search from the root
+      activeElement = /** @type {HTMLInputElement|HTMLTextAreaElement|null} */ (
+        /** @type {Document|ShadowRoot} */ (ctx.root).getElementById(
+          activeElementId,
+        )
       );
       activeElement?.focus();
     }

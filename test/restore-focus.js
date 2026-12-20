@@ -265,6 +265,34 @@ describe("Option to forcibly restore focus after morph", function () {
       assertFocusAndSelection("focused", "b");
     });
 
+    it("restores focus and selection state when the outerHTML target is wrapped", function () {
+      getWorkArea().innerHTML = `<input type="text" id="focused" value="abc">`;
+      getWorkArea().moveBefore = undefined;
+      setFocusAndSelection("focused", "b");
+
+      const after = `<div><input type="text" id="focused" value="abc"></div>`;
+      Idiomorph.morph(getWorkArea().firstChild, after, {
+        morphStyle: "outerHTML",
+      });
+
+      getWorkArea().innerHTML.should.equal(after);
+      assertFocusAndSelection("focused", "b");
+    });
+
+    it("restores focus and selection state when the outerHTML target is unwrapped", function () {
+      getWorkArea().innerHTML = `<div><input type="text" id="focused" value="abc"></div>`;
+      getWorkArea().moveBefore = undefined;
+      setFocusAndSelection("focused", "b");
+
+      const after = `text<input type="text" id="focused" value="abc">`;
+      Idiomorph.morph(getWorkArea().firstChild, after, {
+        morphStyle: "outerHTML",
+      });
+
+      getWorkArea().innerHTML.should.equal(after);
+      assertFocusAndSelection("focused", "b");
+    });
+
     it("restores focus and selection state with a textarea", function () {
       getWorkArea().innerHTML = `
         <div>
