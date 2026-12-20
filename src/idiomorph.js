@@ -1032,7 +1032,8 @@ var Idiomorph = (function () {
     function createPantry(doc) {
       const pantry = doc.createElement("div");
       pantry.hidden = true;
-      doc.documentElement.append(pantry);
+      // null inside a template, but its content is inert, so a detached pantry has no state to lose
+      doc.documentElement?.append(pantry);
       return pantry;
     }
 

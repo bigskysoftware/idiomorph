@@ -273,6 +273,28 @@ describe("Core morphing tests", function () {
     initial.head.innerHTML.should.equal("<title>Bar</title>");
   });
 
+  it("can morph the content of a template", function () {
+    let template = make(
+      `<template><section><b id="x"></b></section><aside></aside></template>`,
+    );
+    let child = template.content.querySelector("#x");
+    let finalSrc = `<section></section><aside><b id="x"></b></aside>`;
+    Idiomorph.morph(template.content, finalSrc, { morphStyle: "innerHTML" });
+    template.innerHTML.should.equal(finalSrc);
+    (template.content.querySelector("#x") === child).should.equal(true);
+  });
+
+  it("can morph an element inside the content of a template", function () {
+    let template = make(
+      `<template><div><section><b id="x"></b></section><aside></aside></div></template>`,
+    );
+    let child = template.content.querySelector("#x");
+    let finalSrc = `<div><section></section><aside><b id="x"></b></aside></div>`;
+    Idiomorph.morph(template.content.firstChild, finalSrc);
+    template.innerHTML.should.equal(finalSrc);
+    (template.content.querySelector("#x") === child).should.equal(true);
+  });
+
   it("can morph a template tag properly", function () {
     let initial = make("<template data-old>Foo</template>");
     let final = make("<template data-new>Bar</template>");
