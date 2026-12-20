@@ -16,6 +16,12 @@
   * Fix `ignoreActive`, `ignoreActiveValue`, and focus preservation when morphing inside a shadow root (@nogo, @botandrose) #167
   * Fix TypeError when morphing a template's `content`, or anything inside it, a regression in v0.8.0 (@botandrose)
   * Fix `morphStyle: 'outerHTML'` emptying a `ShadowRoot` or `DocumentFragment` and then throwing. It now morphs their children, the same as `innerHTML` (@botandrose)
+  * Fix an anonymous element, often the focused one, being morphed into an element with a persistent id, which destroyed the real one. With `ignoreActive`, it went missing from the page entirely (@botandrose) #138
+  * Fix an element with a persistent id being destroyed when its anonymous wrapper is removed. It now moves out, and the wrapper's removal hooks are called (@botandrose)
+  * Fix TypeError when an `outerHTML` morph moves nested elements with persistent ids out of the target (@botandrose)
+  * Call the removal hooks for a container whose nested elements with persistent ids have all moved out (@botandrose)
+  * Fix `restoreFocus` when an `outerHTML` morph replaces the target (@botandrose)
+  * Morph long lists of elements without ids several times faster, by not scanning for an id match that can't exist (@botandrose)
 
 ## [0.8.0] - 2026-09-05
 
