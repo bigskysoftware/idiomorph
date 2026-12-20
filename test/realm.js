@@ -276,4 +276,15 @@ describe("Cross-realm morphing tests", function () {
     );
     input.className.should.equal("old");
   });
+
+  it("closes a modal dialog in the target's realm", function () {
+    let iframe = makeIframe();
+    let doc = iframe.contentDocument;
+    doc.body.innerHTML = `<dialog><h1>Foo</h1></dialog>`;
+    let dialog = doc.querySelector("dialog");
+    dialog.showModal();
+    Idiomorph.morph(dialog, `<dialog><h1>Foo</h1></dialog>`);
+    dialog.open.should.equal(false);
+    dialog.matches(":modal").should.equal(false);
+  });
 });
