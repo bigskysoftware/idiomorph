@@ -848,7 +848,7 @@ describe("Core morphing tests", function () {
       clearWorkArea();
     });
 
-    it("invokes HTMLDialogElement.close when removing [open] attribute", function () {
+    it("invokes HTMLDialogElement.close when removing [open] attribute, so that a modal dialog doesn't keep blocking the page", function () {
       let html = "<dialog><h1>Foo</h1></dialog>";
       let dialog = make(html);
       getWorkArea().append(dialog);
@@ -856,6 +856,9 @@ describe("Core morphing tests", function () {
       let close = sinon.spy(dialog, "close");
       Idiomorph.morph(dialog, html);
       dialog.open.should.equal(false, "removes [open] attribute");
+      dialog
+        .matches(":modal")
+        .should.equal(false, "removes dialog from the top layer");
       close.calledOnce.should.equal(true, "invokes HTMLDialogElement.close()");
     });
 

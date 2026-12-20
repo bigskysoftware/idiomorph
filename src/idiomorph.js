@@ -698,11 +698,7 @@ var Idiomorph = (function () {
             if (ignoreAttribute(oldAttribute.name, oldElt, "remove", ctx)) {
               continue;
             }
-            if (
-              oldAttribute.name === "open" &&
-              oldElt instanceof HTMLDialogElement &&
-              newElt instanceof HTMLDialogElement
-            ) {
+            if (oldAttribute.name === "open" && is.dialogElement(oldElt)) {
               oldElt.close();
               continue;
             }
@@ -1403,6 +1399,8 @@ var Idiomorph = (function () {
       optionElement: (value) => htmlElement(value, "option"),
       /** @param {Node | null | undefined} value @returns {value is HTMLTextAreaElement} */
       textAreaElement: (value) => htmlElement(value, "textarea"),
+      /** @param {Node | null | undefined} value @returns {value is HTMLDialogElement} */
+      dialogElement: (value) => htmlElement(value, "dialog"),
     };
   })();
 
