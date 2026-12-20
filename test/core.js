@@ -245,6 +245,29 @@ describe("Core morphing tests", function () {
     initial.outerHTML.should.equal("<div></div>");
   });
 
+  it("morphs the children of a document fragment when morphStyle is outerHTML", function () {
+    let initial = document.createDocumentFragment();
+    initial.append(make(`<p>Foo</p>`), make(`<b id="x"></b>`));
+    let [paragraph, child] = initial.children;
+    let result = Idiomorph.morph(
+      initial,
+      `<p>Bar</p><i></i><b id="x" class="new"></b>`,
+      { morphStyle: "outerHTML" },
+    );
+    let outerHTMLs = [...initial.childNodes].map((node) => node.outerHTML);
+    outerHTMLs.should.eql([
+      "<p>Bar</p>",
+      "<i></i>",
+      `<b id="x" class="new"></b>`,
+    ]);
+    (initial.firstChild === paragraph).should.equal(true);
+    (initial.lastChild === child).should.equal(true);
+    result.length.should.equal(3);
+    result
+      .every((node, i) => node === initial.childNodes[i])
+      .should.equal(true);
+  });
+
   it("errors on bad morphStyle", function () {
     (() => {
       Idiomorph.morph(make("<p>"), [], { morphStyle: "magic" });

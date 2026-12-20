@@ -36,6 +36,11 @@ describe("Morphing inside a shadow root", function () {
         morphStyle: "innerHTML",
         ...config,
       }),
+    "outerHTML of the shadow root itself": (root, html, config) =>
+      Idiomorph.morph(root, `<div>${html}</div>`, {
+        morphStyle: "outerHTML",
+        ...config,
+      }),
   };
 
   for (const [target, morph] of Object.entries(morphs)) {

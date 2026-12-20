@@ -964,9 +964,13 @@ var Idiomorph = (function () {
       const { persistentIds, idMap } = createIdMaps(oldNode, newContent);
 
       const mergedConfig = mergeDefaults(config);
-      const morphStyle = mergedConfig.morphStyle || "outerHTML";
+      let morphStyle = mergedConfig.morphStyle || "outerHTML";
       if (!["innerHTML", "outerHTML"].includes(morphStyle)) {
         throw `Do not understand how to morph style ${morphStyle}`;
+      }
+      // a fragment or shadow root has no outer tag, so only its children can be morphed
+      if (oldNode.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+        morphStyle = "innerHTML";
       }
       // Text and Comment have no ParentNode methods, so they cannot take innerHTML
       if (morphStyle === "innerHTML" && !oldNode.append) {
