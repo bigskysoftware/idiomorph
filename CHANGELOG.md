@@ -13,6 +13,9 @@
   * Allow `before*` callbacks to return nothing in the TypeScript declarations, since only an explicit `false` cancels (@myabc) #170
   * The TypeScript declarations now type the nodes passed to `before/afterNodeMorphed` and `before/afterNodeRemoved` as `Node` rather than `Element`, since they can be text or comment nodes. Callbacks that assume an `Element` need to narrow first, e.g. with `instanceof Element` (@myabc) #170
   * Allow `head.shouldRemove` to return nothing in the TypeScript declarations, since only an explicit `false` keeps the element (@botandrose)
+  * Fix `ignoreActive`, `ignoreActiveValue`, and focus preservation when morphing inside a shadow root (@nogo, @botandrose) #167
+  * Fix TypeError when morphing a template's `content`, or anything inside it, a regression in v0.8.0 (@botandrose)
+  * Fix `morphStyle: 'outerHTML'` emptying a `ShadowRoot` or `DocumentFragment` and then throwing. It now morphs their children, the same as `innerHTML` (@botandrose)
 
 ## [0.8.0] - 2026-09-05
 
