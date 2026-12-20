@@ -6,6 +6,11 @@
   * Move the htmx extension out of tree into [htmx-ext-morph](https://github.com/bigskysoftware/htmx-extensions/tree/main/src/morph). (@botandrose) #111
   * Remove the undocumented `head.block` option. I hereby commit `Idiomorph.morph()` to being a sync function. Please open an issue if you miss this. (@botandrose)
 
+* Fixed:
+  * Allow `before*` callbacks to return nothing in the TypeScript declarations, since only an explicit `false` cancels (@myabc) #170
+  * The TypeScript declarations now type the nodes passed to `before/afterNodeMorphed` and `before/afterNodeRemoved` as `Node` rather than `Element`, since they can be text or comment nodes. Callbacks that assume an `Element` need to narrow first, e.g. with `instanceof Element` (@myabc) #170
+  * Allow `head.shouldRemove` to return nothing in the TypeScript declarations, since only an explicit `false` keeps the element (@botandrose)
+
 ## [0.8.0] - 2026-09-05
 
 * Removed:
