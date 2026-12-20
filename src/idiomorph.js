@@ -173,7 +173,7 @@ var Idiomorph = (function () {
     const morphedNodes = saveAndRestoreFocus(ctx, () => {
       if (ctx.morphStyle === "innerHTML") {
         morphChildren(ctx, oldElt, newNode);
-        return Array.from(oldElt.childNodes);
+        return Array.from(dom.childNodes(oldElt));
       } else {
         return morphOuterHTML(ctx, oldElt, newNode);
       }
@@ -198,7 +198,7 @@ var Idiomorph = (function () {
       newNode,
       // these two optional params are the secret sauce
       oldNode, // start point for iteration
-      oldNode.nextSibling, // end point for iteration
+      dom.nextSibling(oldNode), // end point for iteration
     );
     // this is safe even with siblings, because normalizeParent returns a SlicedParentNode if needed.
     return Array.from(oldParent.childNodes);
@@ -213,7 +213,7 @@ var Idiomorph = (function () {
     if (!ctx.config.restoreFocus) return fn();
     let activeElement =
       /** @type {HTMLInputElement|HTMLTextAreaElement|null} */ (
-        ctx.root.activeElement
+        dom.activeElement(ctx.root)
       );
 
     // don't bother if the active element is not an input or textarea
@@ -229,7 +229,7 @@ var Idiomorph = (function () {
 
     if (
       activeElementId &&
-      activeElementId !== ctx.root.activeElement?.getAttribute("id")
+      activeElementId !== dom.activeElement(ctx.root)?.getAttribute("id")
     ) {
       // an outerHTML morph can replace ctx.target, so search from the root
       activeElement = /** @type {HTMLInputElement|HTMLTextAreaElement|null} */ (
@@ -293,10 +293,10 @@ var Idiomorph = (function () {
         // @ts-ignore ditto
         newParent = newParent.content;
       }
-      insertionPoint ||= oldParent.firstChild;
+      insertionPoint ||= dom.firstChild(oldParent);
 
       // run through all the new content
-      for (const newChild of newParent.childNodes) {
+      for (const newChild of dom.childNodes(newParent)) {
         // once we reach the end of the old parent content skip to the end and insert the rest
         if (insertionPoint && insertionPoint != endPoint) {
           const bestMatch = findBestMatch(
@@ -311,7 +311,7 @@ var Idiomorph = (function () {
               removeNodesBetween(ctx, insertionPoint, bestMatch);
             }
             morphNode(bestMatch, newChild, ctx);
-            insertionPoint = bestMatch.nextSibling;
+            insertionPoint = dom.nextSibling(bestMatch);
             continue;
           }
         }
@@ -320,7 +320,7 @@ var Idiomorph = (function () {
         if (is.element(newChild)) {
           // we can pretend the id is non-null because the next `.has` line will reject it if not
           const newChildId = /** @type {String} */ (
-            newChild.getAttribute("id")
+            dom.getAttribute(newChild, "id")
           );
           if (ctx.persistentElements.has(newChildId)) {
             // move it and all its children here and morph
@@ -331,7 +331,7 @@ var Idiomorph = (function () {
               ctx,
             );
             morphNode(movedChild, newChild, ctx);
-            insertionPoint = movedChild.nextSibling;
+            insertionPoint = dom.nextSibling(movedChild);
             continue;
           }
         }
@@ -345,14 +345,14 @@ var Idiomorph = (function () {
         );
         // could be null if beforeNodeAdded prevented insertion
         if (insertedNode) {
-          insertionPoint = insertedNode.nextSibling;
+          insertionPoint = dom.nextSibling(insertedNode);
         }
       }
 
       // remove any remaining old nodes that didn't match up with new content
       while (insertionPoint && insertionPoint != endPoint) {
         const tempNode = insertionPoint;
-        insertionPoint = insertionPoint.nextSibling;
+        insertionPoint = dom.nextSibling(insertionPoint);
         removeNode(ctx, tempNode);
       }
     }
@@ -373,17 +373,17 @@ var Idiomorph = (function () {
         // node has children with ids with possible state so create a dummy elt of same type and apply full morph algorithm
         // createElementNS doesn't case-normalize, so localName rather than tagName
         const newEmptyChild = ctx.doc.createElementNS(
-          /** @type {Element} */ (newChild).namespaceURI,
-          /** @type {Element} */ (newChild).localName,
+          dom.namespaceURI(/** @type {Element} */ (newChild)),
+          dom.localName(/** @type {Element} */ (newChild)),
         );
-        oldParent.insertBefore(newEmptyChild, insertionPoint);
+        dom.insertBefore(oldParent, newEmptyChild, insertionPoint);
         morphNode(newEmptyChild, newChild, ctx);
         ctx.callbacks.afterNodeAdded(newEmptyChild);
         return newEmptyChild;
       } else {
         // optimisation: no id state to preserve so we can just insert a clone of the newChild and its descendants
         const newClonedChild = ctx.doc.importNode(newChild, true); // importNode to not mutate newParent
-        oldParent.insertBefore(newClonedChild, insertionPoint);
+        dom.insertBefore(oldParent, newClonedChild, insertionPoint);
         ctx.callbacks.afterNodeAdded(newClonedChild);
         return newClonedChild;
       }
@@ -405,7 +405,7 @@ var Idiomorph = (function () {
        */
       function findBestMatch(ctx, node, startPoint, endPoint) {
         let softMatch = null;
-        let nextSibling = node.nextSibling;
+        let nextSibling = dom.nextSibling(node);
         let siblingSoftMatchCount = 0;
 
         let cursor = startPoint;
@@ -435,7 +435,7 @@ var Idiomorph = (function () {
             // The next new node has a soft match with this node, so
             // increment the count of future soft matches
             siblingSoftMatchCount++;
-            nextSibling = nextSibling.nextSibling;
+            nextSibling = dom.nextSibling(nextSibling);
 
             // If there are two future soft matches, block soft matching for this node to allow
             // future siblings to soft match. This is to reduce churn in the DOM when an element
@@ -450,7 +450,7 @@ var Idiomorph = (function () {
           // @ts-ignore pretend cursor is Element rather than Node, we're just testing for array inclusion
           if (ctx.activeElementAndParents.includes(cursor)) break;
 
-          cursor = cursor.nextSibling;
+          cursor = dom.nextSibling(cursor);
         }
 
         return softMatch || null;
@@ -493,12 +493,12 @@ var Idiomorph = (function () {
         const oldElt = /** @type {Element} */ (oldNode);
         const newElt = /** @type {Element} */ (newNode);
 
-        if (oldElt.nodeType !== newElt.nodeType) return false;
-        if (oldElt.tagName !== newElt.tagName) return false;
+        if (dom.nodeType(oldElt) !== dom.nodeType(newElt)) return false;
+        if (dom.tagName(oldElt) !== dom.tagName(newElt)) return false;
 
         // We can't use .id because of form input shadowing, and we can't count on .getAttribute's presence because it could be a document-fragment
-        const oldId = oldElt.getAttribute?.("id");
-        const newId = /** @type {string} */ (newElt.getAttribute?.("id"));
+        const oldId = dom.getAttribute(oldElt, "id");
+        const newId = /** @type {string} */ (dom.getAttribute(newElt, "id"));
 
         // if an anonymous node took a persistent id, the old node it belongs to would be lost, along with its state
         return oldId ? oldId === newId : !ctx.persistentElements.has(newId);
@@ -524,11 +524,11 @@ var Idiomorph = (function () {
       // are we going to id set match this later?
       if (ctx.idMap.has(node)) {
         // skip callbacks and move to pantry
-        moveBefore(ctx.pantry, node, null);
+        dom.moveBefore(ctx.pantry, node, null);
       } else {
         // remove for realsies
         if (ctx.callbacks.beforeNodeRemoved(node) === false) return;
-        node.parentNode?.removeChild(node);
+        dom.removeChild(dom.parentNode(node), node);
         ctx.callbacks.afterNodeRemoved(node);
       }
     }
@@ -546,7 +546,7 @@ var Idiomorph = (function () {
       // remove nodes until the endExclusive node
       while (cursor && cursor !== endExclusive) {
         let tempNode = /** @type {Node} */ (cursor);
-        cursor = cursor.nextSibling;
+        cursor = dom.nextSibling(cursor);
         removeNode(ctx, tempNode);
       }
       return cursor;
@@ -567,7 +567,7 @@ var Idiomorph = (function () {
         ctx.persistentElements.get(id)
       );
       removeElementFromAncestorsIdMaps(target, ctx);
-      moveBefore(parentNode, target, after);
+      dom.moveBefore(parentNode, target, after);
       return target;
     }
 
@@ -583,7 +583,7 @@ var Idiomorph = (function () {
       // we know the id set exists, because this function is only called on persistent elements
       const movedIds = /** @type {Set<string>} */ (ctx.idMap.get(element));
       /** @ts-ignore - safe to loop in this way **/
-      while ((element = element.parentNode)) {
+      while ((element = dom.parentNode(element))) {
         let idSet = ctx.idMap.get(element);
         if (idSet) {
           for (const id of movedIds) idSet.delete(id);
@@ -591,31 +591,6 @@ var Idiomorph = (function () {
             ctx.idMap.delete(element);
           }
         }
-      }
-    }
-
-    /**
-     * Moves an element before another element within the same parent.
-     * Uses the `moveBefore` API if available (and working), otherwise falls back to `insertBefore`.
-     * This is essentialy a forward-compat wrapper.
-     *
-     * @param {Element} parentNode - The parent node containing the after element.
-     * @param {Node} element - The element to be moved.
-     * @param {Node | null} after - The reference node to insert `element` before.
-     *                              If `null`, `element` is appended as the last child.
-     */
-    function moveBefore(parentNode, element, after) {
-      // @ts-ignore - use proposed moveBefore feature
-      if (parentNode.moveBefore) {
-        try {
-          // @ts-ignore - use proposed moveBefore feature
-          parentNode.moveBefore(element, after);
-        } catch (e) {
-          // moveBefore throws unless both nodes share a root, e.g. when morphing a detached subtree
-          parentNode.insertBefore(element, after);
-        }
-      } else {
-        parentNode.insertBefore(element, after);
       }
     }
 
@@ -633,7 +608,7 @@ var Idiomorph = (function () {
      * @returns {Node | null} the element that ended up in the DOM
      */
     function morphNode(oldNode, newContent, ctx) {
-      if (ctx.ignoreActive && oldNode === ctx.root.activeElement) {
+      if (ctx.ignoreActive && oldNode === dom.activeElement(ctx.root)) {
         // don't morph focused element
         return null;
       }
@@ -671,7 +646,7 @@ var Idiomorph = (function () {
      * @param {MorphContext} ctx the merge context
      */
     function morphAttributes(oldNode, newNode, ctx) {
-      let type = newNode.nodeType;
+      let type = dom.nodeType(newNode);
 
       // if is an element type, sync the attributes from the
       // new node into the new node
@@ -679,17 +654,20 @@ var Idiomorph = (function () {
         const oldElt = /** @type {Element} */ (oldNode);
         const newElt = /** @type {Element} */ (newNode);
 
-        const oldAttributes = oldElt.attributes;
-        const newAttributes = newElt.attributes;
+        const oldAttributes = dom.attributes(oldElt);
+        const newAttributes = dom.attributes(newElt);
         for (const newAttribute of newAttributes) {
-          if (oldElt.getAttribute(newAttribute.name) === newAttribute.value) {
+          if (
+            dom.getAttribute(oldElt, newAttribute.name) === newAttribute.value
+          ) {
             continue;
           }
           if (ignoreAttribute(newAttribute.name, oldElt, "update", ctx)) {
             continue;
           }
           // setAttribute drops namespaces and rejects names like `@click`
-          oldElt.setAttributeNode(
+          dom.setAttributeNode(
+            oldElt,
             /** @type {Attr} */ (newAttribute.cloneNode()),
           );
         }
@@ -701,7 +679,7 @@ var Idiomorph = (function () {
           // e.g. custom element attribute callbacks can remove other attributes
           if (!oldAttribute) continue;
 
-          if (!newElt.hasAttribute(oldAttribute.name)) {
+          if (!dom.hasAttribute(newElt, oldAttribute.name)) {
             if (ignoreAttribute(oldAttribute.name, oldElt, "remove", ctx)) {
               continue;
             }
@@ -709,7 +687,7 @@ var Idiomorph = (function () {
               oldElt.close();
               continue;
             }
-            oldElt.removeAttribute(oldAttribute.name);
+            dom.removeAttribute(oldElt, oldAttribute.name);
           }
         }
 
@@ -833,7 +811,7 @@ var Idiomorph = (function () {
       if (
         attr === "value" &&
         ctx.ignoreActiveValue &&
-        element === ctx.root.activeElement
+        element === dom.activeElement(ctx.root)
       ) {
         return true;
       }
@@ -851,7 +829,7 @@ var Idiomorph = (function () {
     function ignoreValueOfActiveElement(possibleActiveElement, ctx) {
       return (
         !!ctx.ignoreActiveValue &&
-        possibleActiveElement === ctx.root.activeElement &&
+        possibleActiveElement === dom.activeElement(ctx.root) &&
         possibleActiveElement !== ctx.doc.body
       );
     }
@@ -980,8 +958,8 @@ var Idiomorph = (function () {
         throw `Do not understand how to morph head style ${headStyle}`;
       }
 
-      const doc = oldNode.ownerDocument;
-      const root = /** @type {Root} */ (oldNode.getRootNode());
+      const doc = dom.ownerDocument(oldNode);
+      const root = dom.getRootNode(oldNode);
 
       return {
         target: oldNode,
@@ -1047,12 +1025,12 @@ var Idiomorph = (function () {
     function createActiveElementAndParents(oldNode, root) {
       /** @type {Element[]} */
       let activeElementAndParents = [];
-      let elt = root.activeElement ?? null;
-      if (elt?.tagName !== "BODY" && oldNode.contains(elt)) {
+      let elt = dom.activeElement(root) ?? null;
+      if (elt?.tagName !== "BODY" && dom.contains(oldNode, elt)) {
         while (elt) {
           activeElementAndParents.push(elt);
           if (elt === oldNode) break;
-          elt = elt.parentElement;
+          elt = dom.parentElement(elt);
         }
       }
       return activeElementAndParents;
@@ -1068,15 +1046,12 @@ var Idiomorph = (function () {
     function findIdElements(root) {
       /** @type {IdElement[]} */
       let elements = [];
-      // root could be a text or comment node which has no `querySelectorAll`,
-      // or a document fragment which has no `getAttribute`
-      const rootElt = /** @type {Partial<Element>} */ (root);
-      for (const elt of rootElt.querySelectorAll?.("[id]") ?? []) {
+      for (const elt of dom.querySelectorAll(root, "[id]")) {
         // elt.id is unsafe because of form input shadowing, and `id=""` is not persistable
-        const id = elt.getAttribute("id");
+        const id = dom.getAttribute(elt, "id");
         if (id) elements.push({ elt, id });
       }
-      const rootId = rootElt.getAttribute?.("id");
+      const rootId = dom.getAttribute(root, "id");
       if (rootId)
         elements.push({ elt: /** @type {Element} */ (root), id: rootId });
       return elements;
@@ -1110,7 +1085,7 @@ var Idiomorph = (function () {
             idSet.add(id);
 
             if (current === root) break;
-            current = current.parentElement;
+            current = dom.parentElement(current);
           }
         }
       }
@@ -1176,7 +1151,7 @@ var Idiomorph = (function () {
         const oldElt = oldElementsById.get(id);
         if (persistentElements.has(id)) {
           duplicateIds.add(id);
-        } else if (oldElt?.tagName === elt.tagName) {
+        } else if (dom.tagName(oldElt) === dom.tagName(elt)) {
           persistentElements.set(id, oldElt);
         }
         // skip if tag types mismatch because its not possible to morph one tag into another
@@ -1234,7 +1209,7 @@ var Idiomorph = (function () {
         // the template tag created by idiomorph parsing can serve as a dummy parent
         return /** @type {Element} */ (newContent);
       } else if (is.node(newContent)) {
-        if (newContent.parentNode) {
+        if (dom.parentNode(newContent)) {
           // we can't use the parent directly because newContent may have siblings
           // that we don't want in the morph, and reparenting might be expensive (TODO is it?),
           // so instead we create a fake parent node that only sees a slice of its children.
@@ -1268,9 +1243,9 @@ var Idiomorph = (function () {
       /** @param {Node} node */
       constructor(node) {
         this.originalNode = node;
-        this.realParentNode = /** @type {Element} */ (node.parentNode);
-        this.previousSibling = node.previousSibling;
-        this.nextSibling = node.nextSibling;
+        this.realParentNode = /** @type {Element} */ (dom.parentNode(node));
+        this.previousSibling = dom.previousSibling(node);
+        this.nextSibling = dom.nextSibling(node);
       }
 
       /** @returns {Node[]} */
@@ -1278,11 +1253,11 @@ var Idiomorph = (function () {
         // return slice of realParent's current childNodes, based on previousSibling and nextSibling
         const nodes = [];
         let cursor = this.previousSibling
-          ? this.previousSibling.nextSibling
-          : this.realParentNode.firstChild;
+          ? dom.nextSibling(this.previousSibling)
+          : dom.firstChild(this.realParentNode);
         while (cursor && cursor != this.nextSibling) {
           nodes.push(cursor);
-          cursor = cursor.nextSibling;
+          cursor = dom.nextSibling(cursor);
         }
         return nodes;
       }
@@ -1294,8 +1269,8 @@ var Idiomorph = (function () {
       querySelectorAll(selector) {
         return this.childNodes.reduce((results, node) => {
           if (is.element(node)) {
-            if (node.matches(selector)) results.push(node);
-            const nodeList = node.querySelectorAll(selector);
+            if (dom.matches(node, selector)) results.push(node);
+            const nodeList = dom.querySelectorAll(node, selector);
             for (let i = 0; i < nodeList.length; i++) {
               results.push(nodeList[i]);
             }
@@ -1310,17 +1285,15 @@ var Idiomorph = (function () {
        * @returns {Node}
        */
       insertBefore(node, referenceNode) {
-        return this.realParentNode.insertBefore(node, referenceNode);
+        return dom.insertBefore(this.realParentNode, node, referenceNode);
       }
 
       /**
        * @param {Node} node
        * @param {Node} referenceNode
-       * @returns {Node}
        */
       moveBefore(node, referenceNode) {
-        // @ts-ignore - use new moveBefore feature
-        return this.realParentNode.moveBefore(node, referenceNode);
+        dom.moveBefore(this.realParentNode, node, referenceNode);
       }
 
       /**
@@ -1386,12 +1359,133 @@ var Idiomorph = (function () {
   })();
 
   //=============================================================================
+  // DOM functions that ignore form shadowing
+  //=============================================================================
+  // We can't have nice things because we can never fix the past :(
+  // https://developer.mozilla.org/en-US/docs/Web/API/HTMLFormElement#issues_with_naming_elements
+  const dom = (function () {
+    const unshadowedProxy = Symbol("idiomorph.unshadowedProxy");
+
+    /**
+     * Returns a form as a view that its fields can't shadow, and any other node as it is.
+     *
+     * @template T
+     * @param {T} node
+     * @returns {T}
+     */
+    function unshadowed(node) {
+      const form = /** @type {any} */ (node);
+      if (form?.[Symbol.toStringTag] !== "HTMLFormElement") return node;
+      return (form[unshadowedProxy] ??= new Proxy(form, {
+        get(target, property) {
+          const value = Reflect.get(
+            Object.getPrototypeOf(target),
+            property,
+            target,
+          );
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      }));
+    }
+
+    return {
+      /** @param {Node | null | undefined} node */
+      nodeType: (node) => unshadowed(node)?.nodeType,
+
+      /** @param {Element | undefined} elt */
+      tagName: (elt) => unshadowed(elt)?.tagName,
+
+      /** @param {Element} elt */
+      localName: (elt) => unshadowed(elt).localName,
+
+      /** @param {Element} elt */
+      namespaceURI: (elt) => unshadowed(elt).namespaceURI,
+
+      /** @param {Element} elt */
+      ownerDocument: (elt) => unshadowed(elt).ownerDocument,
+
+      /** @param {Node} node @returns {Root} */
+      getRootNode: (node) => unshadowed(node).getRootNode(),
+
+      /** @param {Root} root */
+      activeElement: (root) => unshadowed(root).activeElement,
+
+      /** @param {Node} node */
+      parentNode: (node) => unshadowed(node).parentNode,
+
+      /** @param {Node} node */
+      parentElement: (node) => unshadowed(node).parentElement,
+
+      /** @param {Node} node */
+      childNodes: (node) => unshadowed(node).childNodes,
+
+      /** @param {Node} node */
+      firstChild: (node) => unshadowed(node).firstChild,
+
+      /** @param {Node} node */
+      previousSibling: (node) => unshadowed(node).previousSibling,
+
+      /** @param {Node} node */
+      nextSibling: (node) => unshadowed(node).nextSibling,
+
+      /** @param {Element} elt */
+      attributes: (elt) => unshadowed(elt).attributes,
+
+      // a fragment has no attributes, so node.getAttribute can be undefined
+      /** @param {Node & { getAttribute?: Element["getAttribute"] }} node @param {string} name */
+      getAttribute: (node, name) => unshadowed(node).getAttribute?.(name),
+
+      /** @param {Element} elt @param {string} name */
+      hasAttribute: (elt, name) => unshadowed(elt).hasAttribute(name),
+
+      /** @param {Element} elt @param {Attr} attr */
+      setAttributeNode: (elt, attr) => unshadowed(elt).setAttributeNode(attr),
+
+      /** @param {Element} elt @param {string} name */
+      removeAttribute: (elt, name) => unshadowed(elt).removeAttribute(name),
+
+      /** @param {Node} node @param {Node | null} other */
+      contains: (node, other) => unshadowed(node).contains(other),
+
+      /** @param {Element} elt @param {string} selector */
+      matches: (elt, selector) => unshadowed(elt).matches(selector),
+
+      // a text node has no descendants, so this can be empty
+      /** @param {Partial<ParentNode>} node @param {string} selector */
+      querySelectorAll: (node, selector) =>
+        unshadowed(node).querySelectorAll?.(selector) ?? [],
+
+      /** @param {Node} parent @param {Node} node @param {Node | null} reference */
+      insertBefore: (parent, node, reference) =>
+        unshadowed(parent).insertBefore(node, reference),
+
+      // moveBefore keeps state like focus, but some browsers lack it, and it throws unless both nodes share a root
+      /** @param {any} parent @param {Node} node @param {Node | null} reference */
+      moveBefore: (parent, node, reference) => {
+        const view = unshadowed(parent);
+        if (view.moveBefore) {
+          try {
+            view.moveBefore(node, reference);
+          } catch (e) {
+            view.insertBefore(node, reference);
+          }
+        } else {
+          view.insertBefore(node, reference);
+        }
+      },
+
+      /** @param {Node | null} parent @param {Node} node */
+      removeChild: (parent, node) => unshadowed(parent)?.removeChild(node),
+    };
+  })();
+
+  //=============================================================================
   // Realm-safe node type checks
   //=============================================================================
   const is = (function () {
     /** @param {Node | null | undefined} value @returns {value is Element} */
     const element = (value) =>
-      value instanceof Element || value?.nodeType === Node.ELEMENT_NODE;
+      value instanceof Element || dom.nodeType(value) === Node.ELEMENT_NODE;
 
     /**
      * @param {Node | null | undefined} value
@@ -1408,7 +1502,7 @@ var Idiomorph = (function () {
       /** @param {unknown} value @returns {value is Node} */
       node: (value) =>
         value instanceof Node ||
-        typeof (/** @type {any} */ (value)?.nodeType) === "number",
+        typeof dom.nodeType(/** @type {any} */ (value)) === "number",
       /** @param {Node | null | undefined} value @returns {value is Document} */
       document: (value) =>
         value instanceof Document || value?.nodeType === Node.DOCUMENT_NODE,

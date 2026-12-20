@@ -22,6 +22,7 @@
   * Call the removal hooks for a container whose nested elements with persistent ids have all moved out (@botandrose)
   * Fix `restoreFocus` when an `outerHTML` morph replaces the target (@botandrose)
   * Morph long lists of elements without ids several times faster, by not scanning for an id match that can't exist (@botandrose)
+  * Fix forms being replaced, throwing, or freezing the page when a field's name or id matches a DOM property that idiomorph reads, such as `tagName`, `attributes`, or `parentNode` (@nogo, @botandrose) #168
 
 ## [0.8.0] - 2026-09-05
 
