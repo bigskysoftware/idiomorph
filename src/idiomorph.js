@@ -262,8 +262,9 @@ var Idiomorph = (function () {
      * - for each node in the new content:
      *   - search self and siblings for an id set match, falling back to a soft match
      *   - if match found
-     *     - remove any nodes up to the match:
-     *       - pantry persistent nodes
+     *     - if it was previously skipped, just move it here
+     *     - otherwise deal with any nodes up to it:
+     *       - skip persistent nodes, leaving them in place for a later sibling to claim
      *       - delete the rest
      *     - morph the match
      *   - elsif no match found, and node is persistent
@@ -272,6 +273,7 @@ var Idiomorph = (function () {
      *     - morph it
      *   - else
      *     - create a new node from scratch as a last result
+     * - move unclaimed skipped nodes to the pantry
      *
      * @param {MorphContext} ctx the merge context
      * @param {Element} oldParent the old content that we are merging the new content into
@@ -295,25 +297,29 @@ var Idiomorph = (function () {
       }
       insertionPoint ||= dom.firstChild(oldParent);
 
+      /** @type {Set<Node> | null} */
+      let skipped = null;
+
       // run through all the new content
       for (const newChild of dom.childNodes(newParent)) {
-        // once we reach the end of the old parent content skip to the end and insert the rest
-        if (insertionPoint && insertionPoint != endPoint) {
-          const bestMatch = findBestMatch(
-            ctx,
-            newChild,
-            insertionPoint,
-            endPoint,
-          );
-          if (bestMatch) {
-            // if the node to morph is not at the insertion point then remove/move up to it
-            if (bestMatch !== insertionPoint) {
-              removeNodesBetween(ctx, insertionPoint, bestMatch);
-            }
-            morphNode(bestMatch, newChild, ctx);
-            insertionPoint = dom.nextSibling(bestMatch);
-            continue;
+        const bestMatch = findBestMatch(
+          ctx,
+          newChild,
+          insertionPoint,
+          endPoint,
+          skipped,
+        );
+        if (bestMatch) {
+          // if we already skipped over this node, then move it into place now
+          if (skipped?.delete(bestMatch)) {
+            dom.moveBefore(oldParent, bestMatch, insertionPoint);
+          } else if (bestMatch !== insertionPoint) {
+            // if the node to morph is ahead in the sibling list, then remove/skip up to it
+            skipped = skipNodesBetween(ctx, insertionPoint, bestMatch, skipped);
           }
+          morphNode(bestMatch, newChild, ctx);
+          insertionPoint = dom.nextSibling(bestMatch);
+          continue;
         }
 
         // if the matching node is elsewhere in the original content
@@ -346,6 +352,17 @@ var Idiomorph = (function () {
         // could be null if beforeNodeAdded prevented insertion
         if (insertedNode) {
           insertionPoint = dom.nextSibling(insertedNode);
+        }
+      }
+
+      // done morphing, now cleanup the remaining nodes
+
+      // pantry any skipped nodes that didn't match yet
+      if (skipped) {
+        for (const node of skipped) {
+          // it may have since been claimed by another parent
+          if (dom.parentNode(node) !== oldParent) continue;
+          removeNode(ctx, node);
         }
       }
 
@@ -395,15 +412,23 @@ var Idiomorph = (function () {
     const findBestMatch = (function () {
       /**
        * Scans forward from the startPoint to the endPoint looking for a match
-       * for the node. It looks for an id set match first, then a soft match.
+       * for the node. It looks first for an id set match among its siblings (skipped and upcoming),
+       * falling back to a soft match.
        * We abort softmatching if we find two future soft matches, to reduce churn.
        * @param {Node} node
        * @param {MorphContext} ctx
        * @param {Node | null} startPoint
        * @param {Node | null} endPoint
+       * @param {Set<Node> | null} skipped
        * @returns {Node | null}
        */
-      function findBestMatch(ctx, node, startPoint, endPoint) {
+      function findBestMatch(ctx, node, startPoint, endPoint, skipped) {
+        // if this node's match was already skipped, there's no need to scan ahead
+        if (skipped) {
+          const skippedMatch = findSkippedMatch(ctx, node, skipped);
+          if (skippedMatch) return skippedMatch;
+        }
+
         let softMatch = null;
         let nextSibling = dom.nextSibling(node);
         let siblingSoftMatchCount = 0;
@@ -446,7 +471,7 @@ var Idiomorph = (function () {
           }
 
           // if the current node contains active element, stop looking for better future matches,
-          // because if one is found, this node will be moved to the pantry, reparenting it and thus losing focus
+          // because if one is found, this node would have to move, which loses focus where moveBefore is missing, as in Safari
           // @ts-ignore pretend cursor is Element rather than Node, we're just testing for array inclusion
           if (ctx.activeElementAndParents.includes(cursor)) break;
 
@@ -454,6 +479,21 @@ var Idiomorph = (function () {
         }
 
         return softMatch || null;
+      }
+
+      /**
+       * @param {MorphContext} ctx
+       * @param {Node} node
+       * @param {Set<Node>} skipped
+       * @returns {Node | null}
+       */
+      function findSkippedMatch(ctx, node, skipped) {
+        // the first id is the node's own, if it has one
+        const [id] = ctx.idMap.get(node) || [];
+        let match = ctx.persistentElements.get(id) || null;
+        // the skipped node could be a wrapper around the element with this id
+        while (match && !skipped.has(match)) match = dom.parentElement(match);
+        return match && isSoftMatch(ctx, match, node) ? match : null;
       }
 
       /**
@@ -534,22 +574,27 @@ var Idiomorph = (function () {
     }
 
     /**
-     * Remove nodes between the start and end nodes
+     * Clear the way between the start and end nodes: persistent nodes are left in place, because moving
+     * them into another parent restarts their CSS animations, even with moveBefore. The rest are removed.
      * @param {MorphContext} ctx
-     * @param {Node} startInclusive
+     * @param {Node | null} startInclusive
      * @param {Node} endExclusive
-     * @returns {Node|null}
+     * @param {Set<Node> | null} skipped
+     * @returns {Set<Node> | null} the skipped nodes, if there are any yet
      */
-    function removeNodesBetween(ctx, startInclusive, endExclusive) {
-      /** @type {Node | null} */
+    function skipNodesBetween(ctx, startInclusive, endExclusive, skipped) {
       let cursor = startInclusive;
-      // remove nodes until the endExclusive node
       while (cursor && cursor !== endExclusive) {
         let tempNode = /** @type {Node} */ (cursor);
         cursor = dom.nextSibling(cursor);
-        removeNode(ctx, tempNode);
+        if (ctx.idMap.has(tempNode)) {
+          skipped ||= new Set();
+          skipped.add(tempNode);
+        } else {
+          removeNode(ctx, tempNode);
+        }
       }
-      return cursor;
+      return skipped;
     }
 
     /**

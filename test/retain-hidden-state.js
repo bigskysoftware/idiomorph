@@ -420,6 +420,118 @@ describe("Hidden state preservation tests", function () {
     getWorkArea().innerHTML.should.equal(finalSrc);
   });
 
+  // counts moves rather than timing them, so that a quadratic number of moves fails reliably
+  for (const [kind, row] of [
+    ["IDed siblings", (id) => `<li id="${id}">${id}</li>`],
+    ["anonymous siblings", (id) => `<li><input id="${id}"></li>`],
+  ]) {
+    const ids = Array.from({ length: 20 }, (_, i) => `row${i}`);
+    for (const [name, reordered] of [
+      ["reversed", [...ids].reverse()],
+      ["interleaved", [...ids.slice(10), ...ids.slice(0, 10)].sort(byParity)],
+      ["the last is moved to the front", [ids[19], ...ids.slice(0, 19)]],
+      ["the first is moved to the end", [...ids.slice(1), ids[0]]],
+    ]) {
+      it(`moves ${kind} at most once each when ${name}`, function () {
+        const html = (ids) => `<ul>${ids.map(row).join("")}</ul>`;
+        const list = make(html(ids));
+        getWorkArea().append(list);
+        const rows = new Map(ids.map((id, i) => [id, list.children[i]]));
+
+        const spies = [sinon.spy(Node.prototype, "insertBefore")];
+        if (hasMoveBefore()) {
+          spies.push(sinon.spy(Element.prototype, "moveBefore"));
+        }
+        try {
+          Idiomorph.morph(list, html(reordered));
+        } finally {
+          spies.forEach((spy) => spy.restore());
+        }
+
+        getWorkArea().innerHTML.should.equal(html(reordered));
+        reordered.forEach((id, i) =>
+          list.children[i].should.equal(rows.get(id)),
+        );
+        const moves = spies.flatMap((spy) => spy.args.map(([node]) => node));
+        moves.length.should.equal(new Set(moves).size);
+      });
+    }
+  }
+
+  function byParity(a, b) {
+    return (a.slice(3) % 2) - (b.slice(3) % 2);
+  }
+
+  it("prefers a skipped sibling to a soft match", function () {
+    const list = make(`<ul><li id="a"></li><li id="b"></li><li>x</li></ul>`);
+    getWorkArea().append(list);
+    const [a, b] = list.children;
+
+    Idiomorph.morph(list, `<ul><li id="b"></li><li id="a"></li></ul>`);
+
+    getWorkArea().innerHTML.should.equal(
+      `<ul><li id="b"></li><li id="a"></li></ul>`,
+    );
+    list.children[0].should.equal(b);
+    list.children[1].should.equal(a);
+  });
+
+  it("keeps a skipped sibling that moved into another sibling", function () {
+    const list = make(`<ul><li id="a"></li><li id="b"></li></ul>`);
+    getWorkArea().append(list);
+    const [a, b] = list.children;
+
+    const after = `<ul><li id="b"><ol><li id="a"></li></ol></li></ul>`;
+    Idiomorph.morph(list, after);
+
+    getWorkArea().innerHTML.should.equal(after);
+    document.getElementById("a").should.equal(a);
+    document.getElementById("b").should.equal(b);
+  });
+
+  it("does not reuse a skipped sibling for a node IDed elsewhere", function () {
+    const div = make(
+      `<div><ul><li><input id="a"></li><li id="b"></li></ul><ol><li id="c"></li></ol></div>`,
+    );
+    getWorkArea().append(div);
+    const c = document.getElementById("c");
+
+    const after = `<div><ul><li id="b"></li><li id="c"><input id="a"></li></ul><ol></ol></div>`;
+    Idiomorph.morph(div, after);
+
+    getWorkArea().innerHTML.should.equal(after);
+    document.getElementById("c").should.equal(c);
+  });
+
+  it("does not mistake a skipped container for the IDed node inside it", function () {
+    const div = make(`<div><div><div id="a"></div></div><p></p></div>`);
+    getWorkArea().append(div);
+    const a = document.getElementById("a");
+
+    const after = `<div><p></p><div id="a"></div></div>`;
+    Idiomorph.morph(div, after);
+
+    getWorkArea().innerHTML.should.equal(after);
+    document.getElementById("a").should.equal(a);
+  });
+
+  it("reuses a skipped sibling only once when its contents are split", function () {
+    const div = make(
+      `<div><div><input id="a"><input id="b"></div><b id="c"></b><p></p></div>`,
+    );
+    getWorkArea().append(div);
+    const container = div.firstElementChild;
+    const [a, b] = container.children;
+
+    const after = `<div><p></p><div><input id="a"></div><div><input id="b"></div><b id="c"></b></div>`;
+    Idiomorph.morph(div, after);
+
+    getWorkArea().innerHTML.should.equal(after);
+    div.children[1].should.equal(container);
+    document.getElementById("a").should.equal(a);
+    document.getElementById("b").should.equal(b);
+  });
+
   it("moveBefore is used if it exists", function () {
     const div = make(`
             <div>

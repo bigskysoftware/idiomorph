@@ -98,6 +98,34 @@ describe("Form fields that shadow their form's properties", function () {
     });
   });
 
+  it("moves forms that a match skipped", function () {
+    assertNoNameBreaks({
+      before: (field) =>
+        `<form id="f">${field}</form><form>${field}<i id="i"></i></form><b></b><p id="p"></p>`,
+      after: (field) =>
+        `<p id="p"></p><form id="f">${field}</form><form>${field}<i id="i"></i></form>`,
+      kept: "form",
+    });
+  });
+
+  it("moves a wrapper around a form that a match skipped", function () {
+    assertNoNameBreaks({
+      before: (field) =>
+        `<div><form>${field}<i id="i"></i></form></div><p id="p"></p>`,
+      after: (field) =>
+        `<p id="p"></p><div><form>${field}<i id="i"></i></form></div>`,
+      kept: "div, form",
+    });
+  });
+
+  it("removes a form that a match skipped, once its contents are reused elsewhere", function () {
+    assertNoNameBreaks({
+      before: (field) => `<form>${field}<i id="i"></i></form><p id="p"></p>`,
+      after: () => `<p id="p"><i id="i"></i></p>`,
+      kept: "i",
+    });
+  });
+
   it("removes forms and the nodes after them", function () {
     assertNoNameBreaks({
       before: (field) =>

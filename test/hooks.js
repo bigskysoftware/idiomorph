@@ -404,4 +404,28 @@ describe("lifecycle hooks", function () {
             </div>
         `);
   });
+
+  it("calls the removal hooks for a skipped node once its IDed contents are reused elsewhere", function () {
+    const div = make(
+      `<div><p><input id="a"></p><p>x</p><section id="b"></section></div>`,
+    );
+    getWorkArea().append(div);
+
+    const after = `<div><section id="b"><input id="a"></section></div>`;
+    const log = [];
+    Idiomorph.morph(div, after, {
+      callbacks: {
+        beforeNodeRemoved: (node) => void log.push(["before", node.outerHTML]),
+        afterNodeRemoved: (node) => void log.push(["after", node.outerHTML]),
+      },
+    });
+
+    getWorkArea().innerHTML.should.equal(after);
+    log.should.eql([
+      ["before", "<p>x</p>"],
+      ["after", "<p>x</p>"],
+      ["before", "<p></p>"],
+      ["after", "<p></p>"],
+    ]);
+  });
 });
