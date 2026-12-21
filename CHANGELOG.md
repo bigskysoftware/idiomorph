@@ -23,6 +23,7 @@
   * Fix `restoreFocus` when an `outerHTML` morph replaces the target (@botandrose)
   * Morph long lists of elements without ids several times faster, by not scanning for an id match that can't exist (@botandrose)
   * Fix forms being replaced, throwing, or freezing the page when a field's name or id matches a DOM property that idiomorph reads, such as `tagName`, `attributes`, or `parentNode` (@nogo, @botandrose) #168
+  * Reordering siblings no longer routes persistent nodes through the pantry. This is faster, and fixes CSS animations (@nogo, @botandrose) #166
 
 ## [0.8.0] - 2026-09-05
 
