@@ -1,4 +1,8 @@
 (function () {
+  console.warn(
+    "[Deprecated] idiomorph's bundled htmx extension is deprecated, and will be removed in v0.10.0. Pin your idiomorph version to keep using it.",
+  );
+
   function createMorphConfig(swapStyle) {
     if (swapStyle === "morph" || swapStyle === "morph:outerHTML") {
       return { morphStyle: "outerHTML" };

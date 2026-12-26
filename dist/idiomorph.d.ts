@@ -1,23 +1,26 @@
 export type ConfigHead = {
     style?: "merge" | "append" | "morph" | "none";
-    block?: boolean;
     shouldPreserve?: (arg0: Element) => boolean;
     shouldReAppend?: (arg0: Element) => boolean;
-    shouldRemove?: (arg0: Element) => boolean;
+    shouldRemove?: (arg0: Element) => (boolean | void);
     afterHeadMorphed?: (arg0: Element, arg1: {
         added: Node[];
         kept: Element[];
         removed: Element[];
     }) => void;
 };
+/**
+ * The `before*` callbacks cancel the operation only by returning `false`;
+ * any other return value, including none, lets it proceed.
+ */
 export type ConfigCallbacks = {
-    beforeNodeAdded?: (arg0: Node) => boolean;
+    beforeNodeAdded?: (arg0: Node) => (boolean | void);
     afterNodeAdded?: (arg0: Node) => void;
-    beforeNodeMorphed?: (arg0: Element, arg1: Node) => boolean;
-    afterNodeMorphed?: (arg0: Element, arg1: Node) => void;
-    beforeNodeRemoved?: (arg0: Element) => boolean;
-    afterNodeRemoved?: (arg0: Element) => void;
-    beforeAttributeUpdated?: (arg0: string, arg1: Element, arg2: "update" | "remove") => boolean;
+    beforeNodeMorphed?: (arg0: Node, arg1: Node) => (boolean | void);
+    afterNodeMorphed?: (arg0: Node, arg1: Node) => void;
+    beforeNodeRemoved?: (arg0: Node) => (boolean | void);
+    afterNodeRemoved?: (arg0: Node) => void;
+    beforeAttributeUpdated?: (arg0: string, arg1: Element, arg2: "update" | "remove") => (boolean | void);
 };
 export type Config = {
     morphStyle?: "outerHTML" | "innerHTML";
@@ -30,10 +33,9 @@ export type Config = {
 export type NoOp = () => void;
 export type ConfigHeadInternal = {
     style: "merge" | "append" | "morph" | "none";
-    block?: boolean;
     shouldPreserve: ((arg0: Element) => boolean) | NoOp;
     shouldReAppend: ((arg0: Element) => boolean) | NoOp;
-    shouldRemove: ((arg0: Element) => boolean) | NoOp;
+    shouldRemove: ((arg0: Element) => (boolean | void)) | NoOp;
     afterHeadMorphed: ((arg0: Element, arg1: {
         added: Node[];
         kept: Element[];
@@ -41,13 +43,13 @@ export type ConfigHeadInternal = {
     }) => void) | NoOp;
 };
 export type ConfigCallbacksInternal = {
-    beforeNodeAdded: ((arg0: Node) => boolean) | NoOp;
+    beforeNodeAdded: ((arg0: Node) => (boolean | void)) | NoOp;
     afterNodeAdded: ((arg0: Node) => void) | NoOp;
-    beforeNodeMorphed: ((arg0: Node, arg1: Node) => boolean) | NoOp;
+    beforeNodeMorphed: ((arg0: Node, arg1: Node) => (boolean | void)) | NoOp;
     afterNodeMorphed: ((arg0: Node, arg1: Node) => void) | NoOp;
-    beforeNodeRemoved: ((arg0: Node) => boolean) | NoOp;
+    beforeNodeRemoved: ((arg0: Node) => (boolean | void)) | NoOp;
     afterNodeRemoved: ((arg0: Node) => void) | NoOp;
-    beforeAttributeUpdated: ((arg0: string, arg1: Element, arg2: "update" | "remove") => boolean) | NoOp;
+    beforeAttributeUpdated: ((arg0: string, arg1: Element, arg2: "update" | "remove") => (boolean | void)) | NoOp;
 };
 export type ConfigInternal = {
     morphStyle: "outerHTML" | "innerHTML";
@@ -62,30 +64,32 @@ export type IdElement = {
     id: string;
 };
 export type IdSets = {
-    persistentIds: Set<string>;
+    persistentElements: Map<string, Element>;
     idMap: Map<Node, Set<string>>;
 };
-export type Morph = (oldNode: Node, newContent: Node | HTMLCollection | Node[] | string | null, config?: Config) => Promise<Node[]> | Node[];
+export type Morph = (oldNode: Node, newContent: Node | HTMLCollection | Node[] | string | null, config?: Config) => Node[];
 /**
  * @typedef {object} ConfigHead
  *
  * @property {'merge' | 'append' | 'morph' | 'none'} [style]
- * @property {boolean} [block]
  * @property {function(Element): boolean} [shouldPreserve]
  * @property {function(Element): boolean} [shouldReAppend]
- * @property {function(Element): boolean} [shouldRemove]
+ * @property {function(Element): (boolean | void)} [shouldRemove]
  * @property {function(Element, {added: Node[], kept: Element[], removed: Element[]}): void} [afterHeadMorphed]
  */
 /**
  * @typedef {object} ConfigCallbacks
  *
- * @property {function(Node): boolean} [beforeNodeAdded]
+ * The `before*` callbacks cancel the operation only by returning `false`;
+ * any other return value, including none, lets it proceed.
+ *
+ * @property {function(Node): (boolean | void)} [beforeNodeAdded]
  * @property {function(Node): void} [afterNodeAdded]
- * @property {function(Element, Node): boolean} [beforeNodeMorphed]
- * @property {function(Element, Node): void} [afterNodeMorphed]
- * @property {function(Element): boolean} [beforeNodeRemoved]
- * @property {function(Element): void} [afterNodeRemoved]
- * @property {function(string, Element, "update" | "remove"): boolean} [beforeAttributeUpdated]
+ * @property {function(Node, Node): (boolean | void)} [beforeNodeMorphed]
+ * @property {function(Node, Node): void} [afterNodeMorphed]
+ * @property {function(Node): (boolean | void)} [beforeNodeRemoved]
+ * @property {function(Node): void} [afterNodeRemoved]
+ * @property {function(string, Element, "update" | "remove"): (boolean | void)} [beforeAttributeUpdated]
  */
 /**
  * @typedef {object} Config
@@ -106,22 +110,21 @@ export type Morph = (oldNode: Node, newContent: Node | HTMLCollection | Node[] |
  * @typedef {object} ConfigHeadInternal
  *
  * @property {'merge' | 'append' | 'morph' | 'none'} style
- * @property {boolean} [block]
  * @property {(function(Element): boolean) | NoOp} shouldPreserve
  * @property {(function(Element): boolean) | NoOp} shouldReAppend
- * @property {(function(Element): boolean) | NoOp} shouldRemove
+ * @property {(function(Element): (boolean | void)) | NoOp} shouldRemove
  * @property {(function(Element, {added: Node[], kept: Element[], removed: Element[]}): void) | NoOp} afterHeadMorphed
  */
 /**
  * @typedef {object} ConfigCallbacksInternal
  *
- * @property {(function(Node): boolean) | NoOp} beforeNodeAdded
+ * @property {(function(Node): (boolean | void)) | NoOp} beforeNodeAdded
  * @property {(function(Node): void) | NoOp} afterNodeAdded
- * @property {(function(Node, Node): boolean) | NoOp} beforeNodeMorphed
+ * @property {(function(Node, Node): (boolean | void)) | NoOp} beforeNodeMorphed
  * @property {(function(Node, Node): void) | NoOp} afterNodeMorphed
- * @property {(function(Node): boolean) | NoOp} beforeNodeRemoved
+ * @property {(function(Node): (boolean | void)) | NoOp} beforeNodeRemoved
  * @property {(function(Node): void) | NoOp} afterNodeRemoved
- * @property {(function(string, Element, "update" | "remove"): boolean) | NoOp} beforeAttributeUpdated
+ * @property {(function(string, Element, "update" | "remove"): (boolean | void)) | NoOp} beforeAttributeUpdated
  */
 /**
  * @typedef {object} ConfigInternal
@@ -140,7 +143,7 @@ export type Morph = (oldNode: Node, newContent: Node | HTMLCollection | Node[] |
  */
 /**
  * @typedef {Object} IdSets
- * @property {Set<string>} persistentIds
+ * @property {Map<string, Element>} persistentElements
  * @property {Map<Node, Set<string>>} idMap
  */
 /**
@@ -149,7 +152,7 @@ export type Morph = (oldNode: Node, newContent: Node | HTMLCollection | Node[] |
  * @param {Node} oldNode
  * @param {Node | HTMLCollection | Node[] | string | null} newContent
  * @param {Config} [config]
- * @returns {Promise<Node[]> | Node[]}
+ * @returns {Node[]}
  */
 /**
  *
