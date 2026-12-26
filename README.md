@@ -38,11 +38,11 @@ A testimonial:
 
 ## Installing
 
-Idiomorph is a small (3.7k min/gz'd), dependency free JavaScript library.  The `/dist/idiomorph.js` file can be included
+Idiomorph is a small (4.1k min/gz'd), dependency free JavaScript library.  The `/dist/idiomorph.js` file can be included
 directly in a browser:
 
 ```html
-<script src="https://unpkg.com/idiomorph@0.8.0"></script>
+<script src="https://unpkg.com/idiomorph@0.9.0"></script>
 ```
 
 For production systems we recommend either downloading and vendoring the library, or importing via NPM and ESM:
@@ -174,7 +174,7 @@ Idiomorph was created to integrate with [htmx](https://htmx.org) and can be used
 the `dist/idiomorph-ext.js` file in your HTML:
 
 ```html
-<script src="https://unpkg.com/idiomorph@0.8.0/dist/idiomorph-ext.min.js"></script>
+<script src="https://unpkg.com/idiomorph@0.9.0/dist/idiomorph-ext.min.js"></script>
 <div hx-ext="morph">
     
     <button hx-get="/example" hx-swap="morph:innerHTML">

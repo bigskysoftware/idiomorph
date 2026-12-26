@@ -2,11 +2,15 @@
 
 ## Unreleased
 
+## [0.9.0] - 2026-12-26
+
 * Changed:
   * Invoke `HTMLDialogElement.close` instead of removing `[open]` attribute. (@seanpdoyle)
 
+* Deprecated:
+  * The bundled htmx extension now warns when loaded, and will be removed in v0.10.0. If you load `idiomorph-ext.js` from a CDN without a version in the URL, pin it now, or it will stop working when v0.10.0 is released (@botandrose) #111
+
 * Removed:
-  * Move the htmx extension out of tree into [htmx-ext-morph](https://github.com/bigskysoftware/htmx-extensions/tree/main/src/morph). (@botandrose) #111
   * Remove the undocumented `head.block` option. I hereby commit `Idiomorph.morph()` to being a sync function. Please open an issue if you miss this. (@botandrose)
 
 * Fixed:
