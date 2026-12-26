@@ -212,4 +212,18 @@ describe("Tests for the htmx integration", function () {
     newBtn.classList.contains("bar").should.equal(false);
     newBtn.classList.contains("doh").should.equal(true);
   });
+
+  it("warns that it is deprecated when loaded", async function () {
+    let response = await fetch("../src/idiomorph-htmx.js");
+    let source = await response.text();
+    let warn = sinon.stub(console, "warn");
+    try {
+      // a second <script> with the same URL would clobber its coverage
+      new Function(source)();
+      warn.calledOnce.should.equal(true);
+      warn.firstCall.args[0].should.match(/deprecated.*v0\.10\.0/);
+    } finally {
+      warn.restore();
+    }
+  });
 });

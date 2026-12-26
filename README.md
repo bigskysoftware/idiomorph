@@ -163,11 +163,18 @@ the `Idiomorph.defaults.callbacks` and `Idiomorph.defaults.head` objects.
 
 ### htmx
 
+> **Deprecated:** the bundled htmx extension will be removed in v0.10.0. If your script URL doesn't include a version, pin
+> it as shown below, or it will stop working when v0.10.0 is released.
+>
+> The extension is moving to the [htmx-extensions](https://github.com/bigskysoftware/htmx-extensions) repo as
+> `htmx-ext-morph`, which isn't published yet. Follow the
+> [pending pull request](https://github.com/bigskysoftware/htmx-extensions/pull/146) for progress.
+
 Idiomorph was created to integrate with [htmx](https://htmx.org) and can be used as a swapping mechanism by including
 the `dist/idiomorph-ext.js` file in your HTML:
 
 ```html
-<script src="https://unpkg.com/idiomorph/dist/idiomorph-ext.min.js"></script>
+<script src="https://unpkg.com/idiomorph@0.8.0/dist/idiomorph-ext.min.js"></script>
 <div hx-ext="morph">
     
     <button hx-get="/example" hx-swap="morph:innerHTML">
